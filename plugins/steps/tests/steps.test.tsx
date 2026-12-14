@@ -38,9 +38,9 @@ test('a plan the model sets is drawn, stored per project, and read back', async 
   expect(String(set.result)).toContain('1/4 done')
 
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /^Now/ }))?.text).toBe('Now Add routes')
-  expect((await ui.find({ type: 'Text', text: /^Next/ }))?.text).toBe('Next Create Stripe account')
-  expect((await ui.find({ type: 'Text', text: /^• / }))?.text).toBe('• Create Stripe account')
+  expect((await ui.find({ type: 'Text', text: /^Now/ }))?.text).toBe('Now 2 Add routes')
+  expect((await ui.find({ type: 'Text', text: /^Next/ }))?.text).toBe('Next 3 Create Stripe account')
+  expect((await ui.find({ type: 'Text', text: /^• / }))?.text).toBe('• 3 Create Stripe account')
   await ui.unmount()
 
   const got = await $.tool.call({ tool: 'mcp__steps__plan' })
@@ -66,4 +66,51 @@ test('a plan from an earlier session is restored at start', async ($, on) => {
   const ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Text', text: /done$/ }))?.text).toBe('1/4 done')
   await ui.unmount()
+})
+
+test('phases with sub-steps roll up, count leaves, and fold when finished', async ($, on) => {
+  mock.store(on)
+  on('session.cwd', () => ({ value: '/proj' }))
+  on('command.register', () => ({ value: { command: 'steps' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__steps__plan' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+
+  const set = await $.tool.call({
+    tool: 'mcp__steps__plan',
+    title: 'Build it',
+    steps: [
+      { text: 'Setup', status: 'todo', steps: [
+        { text: 'Init repo', status: 'done' },
+        { text: 'Old idea', status: 'skipped' },
+      ] },
+      { text: 'API', status: 'todo', steps: [
+        { text: 'Write schema', status: 'done' },
+        { text: 'Add routes', status: 'doing' },
+        { text: 'Get API key', status: 'todo', who: 'user' },
+      ] },
+      { text: 'Deploy', status: 'todo' },
+    ],
+  })
+  const text = String(set.result)
+  expect(text).toContain('Build it (2/6 done)')
+  expect(text).toContain('✓ 1. Setup')
+  expect(text).toContain('▶ 2. API')
+  expect(text).toContain('    ▶ 2.2. Add routes')
+
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /^Now/ }))?.text).toBe('Now 2.2 Add routes · API')
+  expect((await ui.find({ type: 'Text', text: /^Next/ }))?.text).toBe('Next 2.3 Get API key · API')
+  expect((await ui.find({ type: 'Text', text: /^• / }))?.text).toBe('• 2.3 Get API key · API')
+  expect((await ui.find({ type: 'Text', text: /1\. Setup/ }))?.text).toBe('✓ 1. Setup (1/2)')
+  expect(await ui.find({ type: 'Text', text: /Init repo/ })).toBe(undefined)
+  expect((await ui.find({ type: 'Text', text: /2\.1\. Write schema/ }))?.text).toBe('   ✓ 2.1. Write schema')
+  await ui.unmount()
+
+  const deep = await $.tool.call({
+    tool: 'mcp__steps__plan',
+    steps: [{ text: 'A', status: 'todo', steps: [{ text: 'B', status: 'todo', steps: [{ text: 'C', status: 'todo' }] }] }],
+  })
+  expect(deep.deny).toContain("step 1.1: sub-steps can't have their own sub-steps")
 })
