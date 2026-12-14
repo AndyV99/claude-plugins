@@ -1,0 +1,12 @@
+{
+  "name": "andyv99",
+  "owner": { "name": "AndyV99" },
+  "metadata": { "description": "AndyV99's Claude Code plugins" },
+  "plugins": [
+    {
+      "name": "steps",
+      "source": "./plugins/steps",
+      "description": "A persistent side panel with Claude's step-by-step plan: done, now, next, and what needs you"
+    }
+  ]
+}
