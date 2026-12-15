@@ -114,3 +114,35 @@ test('phases with sub-steps roll up, count leaves, and fold when finished', asyn
   })
   expect(deep.deny).toContain("step 1.1: sub-steps can't have their own sub-steps")
 })
+
+test('after a compaction the plan rides along as the last message', async ($, on) => {
+  mock.store(on)
+  on('command.register', () => ({ value: { command: 'steps' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__steps__plan' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+
+  const compact = () => $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'hi', toolUses: [] }] })
+  expect((await compact()).messages?.length).toBe(1)
+  await $.tool.call({ tool: 'mcp__steps__plan', ...PLAN })
+  const { messages } = await compact()
+  expect(messages?.length).toBe(2)
+  expect(messages?.[1]?.text).toContain('▶ 2. Add routes')
+})
+
+test('the plan stays keyed to the launch folder after a cd', async ($, on) => {
+  const keys: string[] = []
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', (_, e) => (keys.push(e.key), { value: undefined }))
+  on('session.cwd', () => ({ value: '/proj/sub' }))
+  on('command.register', () => ({ value: { command: 'steps' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__steps__plan' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+
+  await $.tool.call({ tool: 'mcp__steps__plan', ...PLAN })
+  expect(keys).toEqual(['plan:/proj'])
+})

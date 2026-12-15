@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { Register } from 'claude-code'
 
 import type { Plan, Status, Step, SubStep } from '../types'
 
@@ -18,7 +18,7 @@ The person sees a side panel with your current plan, driven by the \`${TOOL}\` t
 - Keep exactly one step \`doing\` while you work. The moment a step is finished, mark it \`done\` and the next one \`doing\` in the same call. Don't batch check-offs.
 - Steps only the person can do (create accounts, sign in, enter API keys or secrets, pay, change DNS or billing, physical actions, decisions that are theirs) get \`who: "user"\`, placed where they belong in the order. Also say in your reply exactly what you need from them.
 - When the plan changes, send the revised full plan. Keep done steps; mark dropped ones \`skipped\`, don't delete them.
-- Call it with no arguments to read the plan (at the start of a session, or after the conversation was compacted). Call it with \`steps: []\` to clear it once the work is finished or abandoned.`
+- Call it with no arguments to read the plan at the start of a session. After a compaction the plan is re-sent to you as the last message. Call it with \`steps: []\` to clear it once the work is finished or abandoned.`
 
 const STEP_PROPS = {
   text: { type: 'string', description: 'Short imperative action' },
@@ -136,13 +136,12 @@ export function planText(p: Plan | null): string {
   return [`${p.title} (${progress(p)})`, ...rows].join('\n')
 }
 
-// The plan is kept per project directory, so it survives restarts.
-async function storeKey($: EngineInterface) {
-  return `plan:${await $.session.cwd()}`
-}
+// The plan is kept per launch directory, so it survives restarts; not $.session.cwd(), which follows `cd`.
+let storeKey = ''
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    storeKey = `plan:${e.cwd}`
     await $.command.register({
       name: 'steps',
       description: 'Show the plan panel',
@@ -156,7 +155,7 @@ export const register: Register = on => {
       isDeferred: false,
       isConcurrencySafe: true,
     })
-    const saved = parsePlan(await $.store.get(await storeKey($)))
+    const saved = parsePlan(await $.store.get(storeKey))
     if (typeof saved !== 'string' && saved.steps.length > 0) {
       await update($, plan, () => saved)
       void $.ui.open({ id: PANE, title: 'Plan' })
@@ -171,6 +170,18 @@ export const register: Register = on => {
     return {
       sections: [...sections, { id: 'steps:guide', text: GUIDE, scope: 'session' }],
     }
+  })
+
+  // Compaction summarizes away the plan calls; hand the model its plan back as the last message.
+  on('session.compact', async ($, e, next) => {
+    const done = await next(e)
+    // precompute's result is installed later by an auto compaction, which comes back through here.
+    if (done.skip !== undefined || e.agentId || e.trigger === 'precompute') return done
+    const p = await read($, plan)
+    if (!p) return done
+    const text = `Your steps plan, kept across this compaction (also shown in the person's side panel). Continue from it and keep it current with ${TOOL}:\n${planText(p)}`
+
+    return { ...done, messages: [...done.messages, { role: 'user', text, toolUses: [] }] }
   })
 
   on('command.run', { command: 'steps' }, async $ => {
@@ -188,9 +199,9 @@ export const register: Register = on => {
     const value = parsed.steps.length ? parsed : null
     await update($, plan, () => value)
     if (value) {
-      await $.store.set(await storeKey($), value)
+      await $.store.set(storeKey, value)
       void $.ui.open({ id: PANE, title: 'Plan' })
-    } else await $.store.delete(await storeKey($))
+    } else await $.store.delete(storeKey)
 
     return { result: value ? `Saved.\n${planText(value)}` : 'Plan cleared.' }
   }).catch(() => ({ deny: 'steps: the plan tool failed; the panel was not updated.' }))

@@ -9,7 +9,7 @@ The panel shows:
 - **Needs you**: steps only you can do (accounts, API keys, payments, DNS, decisions)
 - **Plan**: every step, with ✓ done, ▶ in progress, ○ to do, and skipped steps struck through
 
-Claude updates it through a `plan` tool and checks steps off as it goes. Guidance added to Claude's system prompt tells it when to plan and how to write the steps. The plan is saved per project folder, so it comes back after a restart. Type `/steps` to open the panel. Panels opened automatically need a terminal at least 144 columns wide.
+Claude updates it through a `plan` tool and checks steps off as it goes. Guidance added to Claude's system prompt tells it when to plan and how to write the steps. The plan is saved per project folder (the one Claude was started in), so it comes back after a restart, and it is handed back to Claude after the conversation is compacted. Type `/steps` to open the panel. Panels opened automatically need a terminal at least 144 columns wide.
 
 ## Install
 
