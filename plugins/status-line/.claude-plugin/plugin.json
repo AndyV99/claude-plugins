@@ -1,0 +1,6 @@
+{
+  "name": "status-line",
+  "version": "0.1.0",
+  "description": "A status line with folder and git, model, rtk tokens saved, a prompt-cache countdown, context runway in turns, and the 5-hour limit's pace.",
+  "types": "./types/index.d.ts"
+}

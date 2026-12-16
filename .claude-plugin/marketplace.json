@@ -1,12 +1,26 @@
 {
   "name": "andyv99",
-  "owner": { "name": "AndyV99" },
-  "metadata": { "description": "AndyV99's Claude Code plugins" },
+  "owner": {
+    "name": "AndyV99"
+  },
+  "metadata": {
+    "description": "AndyV99's Claude Code plugins"
+  },
   "plugins": [
     {
       "name": "steps",
       "source": "./plugins/steps",
       "description": "A persistent side panel with Claude's step-by-step plan: done, now, next, and what needs you"
+    },
+    {
+      "name": "usage-limits",
+      "source": "./plugins/usage-limits",
+      "description": "A row above the prompt with Claude's and Codex's usage limits: used share of each window and when it resets."
+    },
+    {
+      "name": "status-line",
+      "source": "./plugins/status-line",
+      "description": "A status line with folder and git, model, rtk tokens saved, a prompt-cache countdown, context runway in turns, and the 5-hour limit's pace."
     }
   ]
 }
