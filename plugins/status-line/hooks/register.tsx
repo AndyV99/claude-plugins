@@ -103,9 +103,9 @@ export const register: Register = on => {
           ctx {pct}%{turns !== null ? ` · ~${turns} ${turns === 1 ? 'turn' : 'turns'} left` : ''}
         </Text>
       ),
-      fivePace && (
-        <Text key="pace" color={fivePace.tone}>
-          5h {fivePace.text}
+      five && (
+        <Text key="pace" color={fivePace?.tone}>
+          5h {Math.round(five.percentUsed)}%{fivePace ? ` · ${fivePace.text}` : ''}
         </Text>
       ),
     ].filter(Boolean)
